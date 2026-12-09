@@ -10,7 +10,7 @@ jobs:
   publish:
     name: publish
     runs-on:
-      - sccache
+    - sccache
     steps:
     - name: Checkout Code
       uses: actions/checkout@v7

@@ -21,7 +21,7 @@ jobs:
   update_release_draft:
     name: update_release_draft
     runs-on:
-      - sccache
+    - sccache
     steps:
     - name: Auto Labeler
       if: github.event_name == 'pull_request_target'
