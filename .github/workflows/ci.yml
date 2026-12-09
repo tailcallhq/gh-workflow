@@ -19,7 +19,7 @@ jobs:
   build:
     name: Build and Test
     runs-on:
-      - sccache
+    - sccache
     permissions:
       contents: read
     steps:
@@ -42,7 +42,7 @@ jobs:
   lint:
     name: Lint
     runs-on:
-      - sccache
+    - sccache
     permissions:
       contents: read
     steps:

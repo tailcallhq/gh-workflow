@@ -19,7 +19,7 @@ jobs:
   lint:
     name: Lint Fix
     runs-on:
-      - sccache
+    - sccache
     permissions:
       contents: read
     concurrency:
