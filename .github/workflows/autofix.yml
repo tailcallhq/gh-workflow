@@ -18,8 +18,7 @@ on:
 jobs:
   lint:
     name: Lint Fix
-    runs-on:
-    - sccache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     concurrency:

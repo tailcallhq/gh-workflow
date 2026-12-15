@@ -20,8 +20,7 @@ permissions:
 jobs:
   update_release_draft:
     name: update_release_draft
-    runs-on:
-    - sccache
+    runs-on: ubuntu-latest
     steps:
     - name: Auto Labeler
       if: github.event_name == 'pull_request_target'
