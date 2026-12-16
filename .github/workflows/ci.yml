@@ -18,8 +18,7 @@ on:
 jobs:
   build:
     name: Build and Test
-    runs-on:
-    - sccache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
@@ -41,8 +40,7 @@ jobs:
       run: cargo nextest run --all-features --workspace
   lint:
     name: Lint
-    runs-on:
-    - sccache
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
