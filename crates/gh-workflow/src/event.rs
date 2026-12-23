@@ -2,6 +2,7 @@
 
 use derive_setters::Setters;
 use indexmap::IndexMap;
+use merge::option::overwrite_none;
 use merge::Merge;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -10,105 +11,152 @@ use crate::is_default;
 
 /// Represents all possible webhook events that can trigger a workflow
 /// See: https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows
-#[derive(Default, Debug, Clone, Deserialize, Serialize, Merge, Setters, PartialEq, Eq)]
+#[derive(Default, Debug, Clone, Deserialize, Serialize, Setters, PartialEq, Eq)]
 #[setters(strip_option, into)]
 pub struct Event {
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub branch_protection_rule: Option<BranchProtectionRule>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub check_run: Option<CheckRun>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub check_suite: Option<CheckSuite>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub create: Option<Create>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub delete: Option<Delete>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub deployment: Option<Deployment>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub deployment_status: Option<DeploymentStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub discussion: Option<Discussion>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub discussion_comment: Option<DiscussionComment>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub fork: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub gollum: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub issue_comment: Option<IssueComment>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub issues: Option<Issues>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub label: Option<Label>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub merge_group: Option<MergeGroup>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub milestone: Option<Milestone>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub page_build: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub public: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub pull_request: Option<PullRequest>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub pull_request_review: Option<PullRequestReview>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub pull_request_review_comment: Option<PullRequestReviewComment>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub pull_request_target: Option<PullRequestTarget>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub push: Option<Push>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub registry_package: Option<RegistryPackage>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub release: Option<Release>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub repository_dispatch: Option<RepositoryDispatch>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub schedule: Option<Vec<Schedule>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub status: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub watch: Option<Watch>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub workflow_call: Option<WorkflowCall>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub workflow_dispatch: Option<WorkflowDispatch>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub workflow_run: Option<WorkflowRun>,
+}
+
+impl Merge for Event {
+    /// Keeps every field that is already set and fills the unset ones from
+    /// `other`.
+    fn merge(&mut self, other: Self) {
+        // Destructured without `..` so that a new field fails to compile until
+        // it is merged here.
+        let Self {
+            branch_protection_rule,
+            check_run,
+            check_suite,
+            create,
+            delete,
+            deployment,
+            deployment_status,
+            discussion,
+            discussion_comment,
+            fork,
+            gollum,
+            issue_comment,
+            issues,
+            label,
+            merge_group,
+            milestone,
+            page_build,
+            public,
+            pull_request,
+            pull_request_review,
+            pull_request_review_comment,
+            pull_request_target,
+            push,
+            registry_package,
+            release,
+            repository_dispatch,
+            schedule,
+            status,
+            watch,
+            workflow_call,
+            workflow_dispatch,
+            workflow_run,
+        } = other;
+
+        overwrite_none(&mut self.branch_protection_rule, branch_protection_rule);
+        overwrite_none(&mut self.check_run, check_run);
+        overwrite_none(&mut self.check_suite, check_suite);
+        overwrite_none(&mut self.create, create);
+        overwrite_none(&mut self.delete, delete);
+        overwrite_none(&mut self.deployment, deployment);
+        overwrite_none(&mut self.deployment_status, deployment_status);
+        overwrite_none(&mut self.discussion, discussion);
+        overwrite_none(&mut self.discussion_comment, discussion_comment);
+        overwrite_none(&mut self.fork, fork);
+        overwrite_none(&mut self.gollum, gollum);
+        overwrite_none(&mut self.issue_comment, issue_comment);
+        overwrite_none(&mut self.issues, issues);
+        overwrite_none(&mut self.label, label);
+        overwrite_none(&mut self.merge_group, merge_group);
+        overwrite_none(&mut self.milestone, milestone);
+        overwrite_none(&mut self.page_build, page_build);
+        overwrite_none(&mut self.public, public);
+        overwrite_none(&mut self.pull_request, pull_request);
+        overwrite_none(&mut self.pull_request_review, pull_request_review);
+        overwrite_none(
+            &mut self.pull_request_review_comment,
+            pull_request_review_comment,
+        );
+        overwrite_none(&mut self.pull_request_target, pull_request_target);
+        overwrite_none(&mut self.push, push);
+        overwrite_none(&mut self.registry_package, registry_package);
+        overwrite_none(&mut self.release, release);
+        overwrite_none(&mut self.repository_dispatch, repository_dispatch);
+        overwrite_none(&mut self.schedule, schedule);
+        overwrite_none(&mut self.status, status);
+        overwrite_none(&mut self.watch, watch);
+        overwrite_none(&mut self.workflow_call, workflow_call);
+        overwrite_none(&mut self.workflow_dispatch, workflow_dispatch);
+        overwrite_none(&mut self.workflow_run, workflow_run);
+    }
 }
 
 impl Event {
