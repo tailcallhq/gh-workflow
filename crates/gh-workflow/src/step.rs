@@ -3,6 +3,7 @@
 
 use derive_setters::Setters;
 use indexmap::IndexMap;
+use merge::option::overwrite_none;
 use merge::Merge;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -99,7 +100,7 @@ impl Input {
 
 /// Represents a step value in the workflow.
 #[allow(clippy::duplicated_attributes)]
-#[derive(Debug, Setters, Serialize, Deserialize, Clone, Default, PartialEq, Eq, Merge)]
+#[derive(Debug, Setters, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 #[setters(
     strip_option,
@@ -110,70 +111,95 @@ impl Input {
 pub struct StepValue {
     /// The ID of the step.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub id: Option<String>,
 
     /// The name of the step.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub name: Option<String>,
 
     /// The condition under which the step runs.
     #[serde(skip_serializing_if = "Option::is_none", rename = "if")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub if_condition: Option<Expression>,
 
     /// The action to use in the step.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[setters(skip)]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub uses: Option<String>,
 
     /// Input parameters for the step.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub with: Option<Input>,
 
     /// The command to run in the step.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[setters(skip)]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub run: Option<String>,
 
     /// Shell to run with
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub shell: Option<String>,
 
     /// Environment variables for the step.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub env: Option<Env>,
 
     /// The timeout for the step in minutes.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub timeout_minutes: Option<u32>,
 
     /// Whether to continue on error.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub continue_on_error: Option<bool>,
 
     /// The working directory for the step.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub working_directory: Option<String>,
 
     /// The retry strategy for the step.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub retry: Option<RetryStrategy>,
 
     /// Artifacts produced by the step.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[merge(strategy = merge::option::overwrite_none)]
     pub artifacts: Option<Artifacts>,
+}
+
+impl Merge for StepValue {
+    /// Keeps every field that is already set and fills the unset ones from
+    /// `other`.
+    fn merge(&mut self, other: Self) {
+        // Destructured without `..` so that a new field fails to compile until
+        // it is merged here.
+        let Self {
+            id,
+            name,
+            if_condition,
+            uses,
+            with,
+            run,
+            shell,
+            env,
+            timeout_minutes,
+            continue_on_error,
+            working_directory,
+            retry,
+            artifacts,
+        } = other;
+
+        overwrite_none(&mut self.id, id);
+        overwrite_none(&mut self.name, name);
+        overwrite_none(&mut self.if_condition, if_condition);
+        overwrite_none(&mut self.uses, uses);
+        overwrite_none(&mut self.with, with);
+        overwrite_none(&mut self.run, run);
+        overwrite_none(&mut self.shell, shell);
+        overwrite_none(&mut self.env, env);
+        overwrite_none(&mut self.timeout_minutes, timeout_minutes);
+        overwrite_none(&mut self.continue_on_error, continue_on_error);
+        overwrite_none(&mut self.working_directory, working_directory);
+        overwrite_none(&mut self.retry, retry);
+        overwrite_none(&mut self.artifacts, artifacts);
+    }
 }
 
 impl StepValue {
