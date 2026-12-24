@@ -26,6 +26,7 @@ class World:
         self.crates_io |= {(crate, "0.9.0"): "old" for crate in release.CRATES}
         self.crates_io |= {(MACROS, "0.8.1"): "old", (MAIN_CRATE, "0.8.1"): "old",
                            (TAILCALL, "0.5.7"): "old"}
+        self.manifests = {}
         self.releases = []
         self.pulls = {}
         self.fail_on = None
@@ -54,6 +55,7 @@ class FakeReleaser(release.Releaser):
         version = manifest.split('version = "')[1].split('"')[0]
         assert (crate, version) not in self.world.crates_io, "uploaded twice"
         self.world.crates_io[crate, version] = self.git("rev-parse", "HEAD")
+        self.world.manifests[crate, version] = manifest
 
     def github(self, path, method="GET", body=None):
         if path.startswith("commits/"):
@@ -107,15 +109,15 @@ class ReleaseTest(unittest.TestCase):
                    f"[dependencies]\n{dependencies}")
         self.write(f"crates/{name}/src/lib.rs", "")
 
-    def commit(self, message, path=None, text=None, pull=None, labels=()):
+    def commit(self, message, path=None, text=None, pull=None):
         if path:
             self.write(path, text or message)
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", message)
         sha = self.git("rev-parse", "HEAD")
         if pull:
-            self.world.pulls[sha] = [{"merge_commit_sha": sha, "title": pull,
-                                      "labels": [{"name": label} for label in labels]}]
+            self.world.pulls[sha] = [{"merge_commit_sha": sha, "title": pull},
+                                     {"merge_commit_sha": "other", "title": "feat!: other"}]
         return sha
 
     def releaser(self, sha, branch="main", **env):
@@ -153,7 +155,6 @@ class VersionRule(unittest.TestCase):
             self.assertEqual(change_level([title]), BREAKING, title)
         self.assertEqual(change_level(["fix: a"], "why\n\nBREAKING CHANGE: b"), BREAKING)
         self.assertEqual(change_level(["fix: a"], "* fix: b\n\n* refactor!: c"), BREAKING)
-        self.assertEqual(change_level(["fix: a"], labels=["release: breaking"]), BREAKING)
 
     def test_pull_request_title_counts_when_the_commit_lost_its_type(self):
         self.assertEqual(change_level(["strategy: allow x (#252)", "feat(strategy): allow x"]), MINOR)
@@ -185,8 +186,8 @@ class MainBranch(ReleaseTest):
         sha = self.commit("fix: b")
         self.assertEqual(self.release(sha)[MAIN_CRATE], "0.11.0")
 
-    def test_breaking_label(self):
-        sha = self.commit("fix: b", pull="fix: b", labels=["release: breaking"])
+    def test_breaking_pull_request_title(self):
+        sha = self.commit("fix: b", pull="fix!: b")
         self.assertEqual(self.release(sha)[MAIN_CRATE], "0.11.0")
 
     def test_reuses_the_draft_release(self):
@@ -287,7 +288,7 @@ class MainBranch(ReleaseTest):
         self.git("merge", "-q", "--no-ff", "-m", "Merge", "topic")
         event = self.world.repo.parent / "event.json"
         for title, expected in (("docs: b", "0.10.1"), ("feat: b", "0.11.0")):
-            event.write_text(json.dumps({"pull_request": {"title": title, "labels": []}}))
+            event.write_text(json.dumps({"pull_request": {"title": title}}))
             job = self.releaser(self.git("rev-parse", "HEAD"), GITHUB_EVENT_NAME="pull_request",
                                 GITHUB_BASE_REF="main", GITHUB_EVENT_PATH=str(event))
             plan = job.plan()
@@ -311,10 +312,24 @@ class MaintenanceBranch(ReleaseTest):
     def test_crates_that_changed_are_released_too(self):
         sha = self.commit("fix: a", f"crates/{MACROS}/src/lib.rs")
         self.assertEqual(self.release(sha, "0.8.x"), {MACROS: "0.8.2", MAIN_CRATE: "0.8.2"})
-        self.releaser(sha, "0.8.x").set_versions(
-            {"crates": [{"name": MACROS, "version": "0.8.2"}]})
-        manifest = (self.world.repo / f"crates/{MAIN_CRATE}/Cargo.toml").read_text()
-        self.assertIn('path = "../gh-workflow-macros", version = "0.8.2"', manifest)
+        self.assertIn('macros", version = "0.8.2"', self.world.manifests[MAIN_CRATE, "0.8.2"])
+
+    def test_later_release_keeps_requiring_the_newest_macros(self):
+        self.release(self.commit("fix: a", f"crates/{MACROS}/src/lib.rs"), "0.8.x")
+        sha = self.commit("docs: b")
+        self.assertEqual(self.release(sha, "0.8.x"), {MAIN_CRATE: "0.8.3"})
+        self.assertIn('macros", version = "0.8.2"', self.world.manifests[MAIN_CRATE, "0.8.3"])
+
+    def test_crate_whose_upload_failed_is_released_by_the_next_merge(self):
+        first = self.commit("fix: a", f"crates/{MACROS}/src/lib.rs")
+        self.world.fail_on = MACROS
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.release(first, "0.8.x")
+        self.world.fail_on = None
+        self.git("checkout", "-q", "-f", first)
+        second = self.commit("docs: b")
+        self.assertEqual(self.release(second, "0.8.x"), {MACROS: "0.8.3", MAIN_CRATE: "0.8.3"})
+        self.assertIn('macros", version = "0.8.3"', self.world.manifests[MAIN_CRATE, "0.8.3"])
 
     def test_workspace_dependency_counts_only_for_crates_that_use_it(self):
         root = (self.world.repo / "Cargo.toml").read_text()
