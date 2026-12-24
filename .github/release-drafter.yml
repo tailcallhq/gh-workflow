@@ -1,0 +1,4 @@
+# Every release from `0.8.x` is a patch.
+tag-prefix: "gh-workflow-v"
+tag-template: "gh-workflow-v$RESOLVED_VERSION"
+template: "$CHANGES"
