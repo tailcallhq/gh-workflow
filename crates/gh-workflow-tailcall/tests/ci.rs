@@ -21,8 +21,7 @@ fn generate() {
         .concurrency(Concurrency::new(Expression::new(
             "ci-${{ github.event_name == 'push' && github.ref || github.run_id }}",
         )))
-        .add_job("release", release_job())
-        .add_job("release-dry-run", dry_run_job());
+        .add_job("release", release_job());
     Generate::new(ci).name("ci.yml").generate().unwrap();
     Generate::new(standard.to_autofix_workflow())
         .name("autofix.yml")
@@ -66,37 +65,5 @@ fn release_job() -> Job {
                     "CARGO_REGISTRY_TOKEN",
                     "${{ secrets.CARGO_REGISTRY_TOKEN }}",
                 )),
-        )
-}
-
-/// TEMPORARY: evidence for the pull request, removed before review.
-fn dry_run_job() -> Job {
-    Job::new("Release Dry Run")
-        .cond(Expression::new(
-            "github.event_name == 'pull_request'",
-        ))
-        .permissions(
-            Permissions::default()
-                .contents(Level::Read)
-                .pull_requests(Level::Read),
-        )
-        .add_step(Step::checkout())
-        .add_step(
-            Step::new("Setup Rust Toolchain")
-                .uses("actions-rust-lang", "setup-rust-toolchain", SETUP_RUST)
-                .add_with(("toolchain", "stable")),
-        )
-        .add_step(Step::new("Install cargo-edit").run("cargo install cargo-edit --locked"))
-        .add_step(
-            Step::new("Publish GitHub Release")
-                .uses("release-drafter", "release-drafter", RELEASE_DRAFTER)
-                .id("release")
-                .add_with(("commitish", "${{ github.sha }}"))
-                .add_with(("dry-run", true)),
-        )
-        .add_step(
-            Step::new("Publish to Crates.io")
-                .run("cargo set-version --workspace \"$VERSION\"\ncargo publish --workspace --allow-dirty --dry-run")
-                .add_env(("VERSION", "${{ steps.release.outputs.resolved_version }}")),
         )
 }
