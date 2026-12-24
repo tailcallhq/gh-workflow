@@ -60,3 +60,62 @@ jobs:
       run: cargo +nightly fmt --all --check
     - name: Cargo Clippy
       run: cargo +nightly clippy --all-features --workspace -- -D warnings
+  release-dry-run:
+    if: github.event_name == 'pull_request'
+    name: Release Dry Run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: '0'
+    - name: Setup Rust Toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        toolchain: stable
+    - name: Test Release Script
+      run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+    - name: Plan Release
+      run: python3 .github/scripts/release.py plan
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Check Crates
+      run: python3 .github/scripts/release.py check
+  release:
+    needs:
+    - build
+    - lint
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'tailcallhq/gh-workflow'
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: '0'
+    - name: Setup Rust Toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        toolchain: stable
+    - name: Test Release Script
+      run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+    - name: Plan Release
+      run: python3 .github/scripts/release.py plan
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Check Crates
+      run: python3 .github/scripts/release.py check
+    - name: Publish Release
+      run: python3 .github/scripts/release.py publish
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
