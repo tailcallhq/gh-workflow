@@ -1,5 +1,7 @@
 name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
+# Ignore the `gh-workflow-v0.8.*` releases made from the `0.8.x` branch.
+tag-prefix: "v"
 categories:
   - title: "🚀 Features"
     labels:
@@ -32,15 +34,20 @@ categories:
     labels:
       - "type: security"
 
+  # `feat!:`, `fix!:` and so on. Before 1.0 a breaking change bumps the minor.
+  - type: version-resolver
+    when:
+      conventional:
+        breaking: true
+    semver-increment: minor
+
 change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
 change-title-escapes: '\<*_&'
 
 version-resolver:
-  major:
-    labels:
-      - "release: breaking"
   minor:
     labels:
+      - "release: breaking"
       - "type: feature"
     commits:
       - "feat:"

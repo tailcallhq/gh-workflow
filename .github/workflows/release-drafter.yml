@@ -6,13 +6,11 @@ on:
     - opened
     - reopened
     - synchronize
-    - labeled
-    - unlabeled
-    - closed
+    - edited
     branches:
     - main
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
 jobs:
   label:
@@ -20,8 +18,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Auto Labeler
-      uses: release-drafter/release-drafter/autolabeler@v7
-      with:
-        config-name: release-drafter.yml
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea
