@@ -11,8 +11,8 @@ Pull requests run only `plan` and `check`, to show what a merge would publish.
 
 Version rule, over every commit since the last release tag (strongest wins):
 
-    breaking   `type!:`, a `BREAKING CHANGE:` footer or the `release: breaking`
-               label: next minor on 0.x, next major from 1.0
+    breaking   `type!:` or a `BREAKING CHANGE:` footer: next minor on 0.x, next
+               major from 1.0
     feature    `feat:` or `feature:`: next minor
     the rest   `fix:`, `docs:`, `chore:`, no type, ...: next patch
 
@@ -80,7 +80,7 @@ def show_version(version):
     return ".".join(str(part) for part in version)
 
 
-def change_level(titles, body="", labels=()):
+def change_level(titles, body=""):
     """The bump one merged change asks for."""
     level = PATCH
     for title in titles:
@@ -91,8 +91,6 @@ def change_level(titles, body="", labels=()):
             level = MINOR
     # A squash commit lists the subjects of its commits as `* subject`.
     if re.search(r"^BREAKING[ -]CHANGE:|^\* \w+(\([^)]*\))?!:", body, re.M):
-        return BREAKING
-    if "release: breaking" in labels:
         return BREAKING
     return level
 
@@ -162,8 +160,9 @@ class Releaser:
         raise ReleaseError(f"cannot read {crate} {version} from crates.io: {problem}")
 
     def cargo_publish(self, crate):
-        # `check` has already built this exact tree. Not building again keeps
-        # build scripts and proc macros away from the registry token.
+        # `check` has already built this exact tree. Not building it again means
+        # no build script or proc macro runs with the registry token in its
+        # environment.
         self.run("cargo", "publish", "--allow-dirty", "--no-verify", "-p", crate)
 
     # --- git ---
@@ -200,12 +199,11 @@ class Releaser:
             if not entry.strip():
                 continue
             sha, subject, body = entry.strip().split("\0")
-            titles, labels = [subject], []
+            titles = [subject]
             for pull in self.github(f"commits/{sha}/pulls"):
                 if pull["merge_commit_sha"] == sha:
                     titles.append(pull["title"])
-                    labels += [label["name"] for label in pull["labels"]]
-            level = change_level(titles, body, labels)
+            level = change_level(titles, body)
             changes.append((f"{sha[:7]} {subject}", level))
         return changes
 
@@ -219,7 +217,7 @@ class Releaser:
         if len(commits) == 1:
             titles.append(commits[0][0])
         body = "\n".join(f"* {subject}\n\n{text}" for subject, text in commits)
-        level = change_level(titles, body, [label["name"] for label in pull["labels"]])
+        level = change_level(titles, body)
         return (f"this pull request: {pull['title']}", level)
 
     def packages(self, ref):
@@ -269,7 +267,7 @@ class Releaser:
             return "v" if line.shared_version else f"{crate}-v"
 
         plan = {"branch": branch, "head": head, "resume": False, "superseded_by": None,
-                "changes": [], "level": PATCH, "crates": []}
+                "changes": [], "level": PATCH, "crates": [], "versions": {}}
 
         released = self.tags(prefix(PRIMARY), "--contains", head)
         at_head = self.tags(prefix(PRIMARY), "--points-at", head)
@@ -303,13 +301,17 @@ class Releaser:
         for crate in CRATES:
             last = max(before[crate])
             changed = self.changed_since(crate, before[crate][last], head)
+            plan["versions"][crate] = show_version(last)
             if plan["resume"]:
                 here = self.tags(prefix(crate), "--points-at", head)
                 if not here:
                     continue
                 version = max(here)
             else:
-                if not (line.shared_version or crate == PRIMARY or changed):
+                if not (line.shared_version or crate == PRIMARY or changed) and (
+                    # Its last release may have stopped before the upload.
+                    self.on_crates_io(crate, show_version(last))
+                ):
                     continue
                 version = next_version(last, plan["level"], line.maintenance)
                 # Never reuse a version that belongs to another commit.
@@ -319,6 +321,7 @@ class Releaser:
                     self.on_crates_io(name, show_version(version)) for name in group
                 ):
                     version = (*version[:2], version[2] + 1)
+            plan["versions"][crate] = show_version(version)
             plan["crates"].append({
                 "name": crate,
                 "version": show_version(version),
@@ -353,16 +356,18 @@ class Releaser:
 
     # --- check ---
 
-    def set_versions(self, plan):
-        versions = {crate["name"]: crate["version"] for crate in plan["crates"]}
-        for crate in CRATES:
+    def set_versions(self, versions):
+        """Set every crate to its latest version, also in the crates that need it.
+
+        This includes crates that are not released now: the manifests still have
+        an old version, and requiring that would allow outdated code.
+        """
+        for crate, own in versions.items():
             path = self.root / "crates" / crate / "Cargo.toml"
-            text = path.read_text()
-            if crate in versions:
-                text, count = re.subn(r'^version = "[^"]*"', f'version = "{versions[crate]}"',
-                                      text, count=1, flags=re.M)
-                if count != 1:
-                    raise ReleaseError(f"no version in {path}")
+            text, count = re.subn(r'^version = "[^"]*"', f'version = "{own}"',
+                                  path.read_text(), count=1, flags=re.M)
+            if count != 1:
+                raise ReleaseError(f"no version in {path}")
             for name, version in versions.items():
                 text = re.sub(rf'^({re.escape(name)} = {{.*\bversion = )"[^"]*"',
                               rf'\g<1>"{version}"', text, flags=re.M)
@@ -372,7 +377,7 @@ class Releaser:
         missing = [crate["name"] for crate in plan["crates"] if not crate["published"]]
         if not missing:
             return
-        self.set_versions(plan)
+        self.set_versions(plan["versions"])
         selected = [arg for name in missing for arg in ("-p", name)]
         # One command, so crates that need each other's new version can build.
         self.run("cargo", "publish", "--dry-run", "--allow-dirty", *selected)

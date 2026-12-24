@@ -8,6 +8,7 @@ on:
     - opened
     - synchronize
     - reopened
+    - edited
     branches:
     - main
   push:
@@ -77,7 +78,7 @@ jobs:
       with:
         toolchain: stable
     - name: Test Release Script
-      run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      run: python3 -m unittest discover -b -s .github/scripts -p 'test_*.py'
     - name: Plan Release
       run: python3 .github/scripts/release.py plan
       env:
@@ -97,6 +98,7 @@ jobs:
     concurrency:
       group: release-${{ github.ref }}
       cancel-in-progress: false
+      queue: max
     steps:
     - name: Checkout Code
       uses: actions/checkout@v7
@@ -107,7 +109,7 @@ jobs:
       with:
         toolchain: stable
     - name: Test Release Script
-      run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      run: python3 -m unittest discover -b -s .github/scripts -p 'test_*.py'
     - name: Plan Release
       run: python3 .github/scripts/release.py plan
       env:
