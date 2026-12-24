@@ -2,109 +2,34 @@ name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
 # Ignore the `gh-workflow-v0.8.*` releases made from the `0.8.x` branch.
 tag-prefix: "v"
+
+# The title of each merged pull request picks the version. Anything not listed
+# as `minor` is a patch. Before 1.0 a breaking change bumps the minor.
 categories:
-  - title: "🚀 Features"
-    labels:
-      - "type: feature"
-
-  - title: "📝 Documentation"
-    labels:
-      - "type: docs"
-
-  - title: "🐛 Bug Fixes"
-    labels:
-      - "type: bug"
-      - "type: fix"
-
-  - title: "🚀 Performance"
-    labels:
-      - "type: performance"
-
-  - title: "🧰 Maintenance"
-    labels:
-      - "type: chore"
-      - "type: testing"
-      - "type: refactor"
-
   - title: "💥 Breaking Changes"
-    labels:
-      - "release: breaking"
-
-  - title: "🔒 Security"
-    labels:
-      - "type: security"
-
-  # `feat!:`, `fix!:` and so on. Before 1.0 a breaking change bumps the minor.
-  - type: version-resolver
+    semver-increment: minor
+    exclusive: true
     when:
       conventional:
         breaking: true
+
+  - title: "🚀 Features"
     semver-increment: minor
+    when:
+      conventional:
+        types: [feat, feature]
+
+  - title: "🐛 Bug Fixes"
+    when:
+      conventional:
+        type: fix
+
+  - title: "🧰 Maintenance"
 
 change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
 change-title-escapes: '\<*_&'
-
-version-resolver:
-  minor:
-    labels:
-      - "release: breaking"
-      - "type: feature"
-    commits:
-      - "feat:"
-      - "feature:"
-  patch:
-    labels:
-      - "type: fix"
-      - "type: performance"
-      - "type: chore"
-      - "type: docs"
-      - "type: bug"
-      - "type: testing"
-      - "type: refactor"
-    commits:
-      - "fix:"
-      - "perf:"
-      - "chore:"
-      - "docs:"
-      - "refactor:"
-  default: patch
-
-exclude-labels:
-  - "release: skip changelog"
 
 template: |
   ## Changes
 
   $CHANGES
-autolabeler:
-  - label: "type: chore"
-    title:
-      - /chore/i
-
-  - label: "type: refactor"
-    title:
-      - /refactor/i
-      - /refactoring/i
-
-  - label: "type: fix"
-    title:
-      - /fix/i
-      - /hotfix/i
-      - /bugfix/i
-      - /patch/i
-
-  - label: "type: feature"
-    title:
-      - /feat/i
-      - /feature/i
-      - /enhancement/i
-      - /new/i
-
-  - label: "type: docs"
-    title:
-      - /doc/i
-      - /docs/i
-
-  - label: "type: performance"
-    title:
-      - /perf/i

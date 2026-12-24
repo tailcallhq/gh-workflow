@@ -100,33 +100,3 @@ fn dry_run_job() -> Job {
                 .add_env(("VERSION", "${{ steps.release.outputs.resolved_version }}")),
         )
 }
-
-/// Labels pull requests; the labels pick the version and the release notes.
-#[test]
-fn generate_labeler() {
-    let event = PullRequestTarget::default()
-        .add_type(PullRequestType::Opened)
-        .add_type(PullRequestType::Reopened)
-        .add_type(PullRequestType::Synchronize)
-        .add_type(PullRequestType::Edited)
-        .add_branch("main");
-    let labeler = Workflow::new("Release Drafter")
-        .on(Event::default().pull_request_target(event))
-        .permissions(
-            Permissions::default()
-                .contents(Level::Read)
-                .pull_requests(Level::Write),
-        )
-        .add_job(
-            "label",
-            Job::new("label").add_step(Step::new("Auto Labeler").uses(
-                "release-drafter",
-                "release-drafter/autolabeler",
-                RELEASE_DRAFTER,
-            )),
-        );
-    Generate::new(labeler)
-        .name("release-drafter.yml")
-        .generate()
-        .unwrap();
-}
