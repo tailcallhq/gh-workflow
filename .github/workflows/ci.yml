@@ -60,3 +60,37 @@ jobs:
       run: cargo +nightly fmt --all --check
     - name: Cargo Clippy
       run: cargo +nightly clippy --all-features --workspace -- -D warnings
+  release:
+    needs:
+    - build
+    - lint
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'tailcallhq/gh-workflow'
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v7
+    - name: Setup Rust Toolchain
+      uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659
+      with:
+        toolchain: stable
+    - name: Install cargo-edit
+      run: cargo install cargo-edit --locked
+    - id: release
+      name: Publish GitHub Release
+      uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea
+      with:
+        commitish: ${{ github.sha }}
+        publish: 'true'
+    - name: Publish to Crates.io
+      run: |-
+        cargo set-version --workspace "$VERSION"
+        cargo publish --workspace --allow-dirty
+      env:
+        VERSION: ${{ steps.release.outputs.resolved_version }}
+        CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.ref || github.run_id }}
