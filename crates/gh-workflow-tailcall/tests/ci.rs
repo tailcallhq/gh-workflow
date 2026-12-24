@@ -120,7 +120,7 @@ fn dry_run_job() -> Job {
         .add_step(
             Step::new("Publish GitHub Release")
                 .run(
-                    "git push --dry-run origin \"HEAD:refs/tags/$TAG\"\n\
+                    "echo git push origin \"HEAD:refs/tags/$TAG\"\n\
                      echo gh release create \"$TAG\" --verify-tag --latest=false --title \"$TAG\" --notes \"$NOTES\"",
                 )
                 .add_env(("GH_TOKEN", "${{ secrets.GITHUB_TOKEN }}"))
