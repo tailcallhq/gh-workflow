@@ -114,41 +114,5 @@ jobs:
       env:
         VERSION: ${{ steps.release.outputs.resolved_version }}
         CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-  release-dry-run:
-    if: github.event_name == 'pull_request'
-    name: Release Dry Run
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-    - name: Checkout Code
-      uses: actions/checkout@v5
-    - name: Setup Rust Toolchain
-      uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659
-      with:
-        toolchain: stable
-    - name: Install cargo-edit
-      run: cargo install cargo-edit --locked
-    - id: release
-      name: Resolve Version
-      uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea
-      with:
-        commitish: ${{ github.sha }}
-        dry-run: 'true'
-    - name: Publish GitHub Release
-      run: |-
-        echo git push origin "HEAD:refs/tags/$TAG"
-        echo gh release create "$TAG" --verify-tag --latest=false --title "$TAG" --notes "$NOTES"
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        TAG: ${{ steps.release.outputs.tag_name }}
-        NOTES: ${{ steps.release.outputs.body }}
-    - name: Publish to Crates.io
-      run: |-
-        cargo set-version -p gh-workflow "$VERSION"
-        cargo publish -p gh-workflow --allow-dirty --dry-run
-      env:
-        VERSION: ${{ steps.release.outputs.resolved_version }}
 concurrency:
   group: ci-${{ github.event_name == 'push' && github.ref || github.run_id }}
