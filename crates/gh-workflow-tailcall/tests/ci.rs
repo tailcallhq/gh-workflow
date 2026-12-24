@@ -65,10 +65,12 @@ fn release_job() -> Job {
         // The drafter cannot create this release itself: GitHub refuses
         // `GITHUB_TOKEN` a release on a commit whose workflow files differ from
         // the default branch, unless the tag already exists.
+        // `--force` only matters when an earlier run pushed the tag and then
+        // failed: a tag that has a release is never picked again.
         .add_step(
             Step::new("Publish GitHub Release")
                 .run(
-                    "git push origin \"HEAD:refs/tags/$TAG\"\n\
+                    "git push --force origin \"HEAD:refs/tags/$TAG\"\n\
                      gh release create \"$TAG\" --verify-tag --latest=false --title \"$TAG\" --notes \"$NOTES\"",
                 )
                 .add_env(("GH_TOKEN", "${{ secrets.GITHUB_TOKEN }}"))

@@ -101,7 +101,7 @@ jobs:
         dry-run: 'true'
     - name: Publish GitHub Release
       run: |-
-        git push origin "HEAD:refs/tags/$TAG"
+        git push --force origin "HEAD:refs/tags/$TAG"
         gh release create "$TAG" --verify-tag --latest=false --title "$TAG" --notes "$NOTES"
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
